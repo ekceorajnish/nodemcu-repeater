@@ -10,6 +10,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $Repo = "ekceorajnish/nodemcu-repeater"
@@ -19,6 +20,16 @@ New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
 function Write-Step([string]$Msg) { Write-Host "`n==> $Msg" -ForegroundColor Cyan }
 function Write-Ok([string]$Msg)   { Write-Host "    [OK] $Msg" -ForegroundColor Green }
 function Write-Warn([string]$Msg) { Write-Host "    [!] $Msg" -ForegroundColor Yellow }
+function Download-Fast([string]$Url, [string]$OutFile) {
+  $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+  if ($curl) {
+    & $curl.Source -fL --silent --show-error $Url -o $OutFile
+    if ($LASTEXITCODE -eq 0 -and (Test-Path $OutFile) -and (Get-Item $OutFile).Length -gt 0) { return }
+  }
+  $wc = New-Object System.Net.WebClient
+  $wc.Headers.Add("User-Agent", "NodeMCU-Repeater-Installer")
+  $wc.DownloadFile($Url, $OutFile)
+}
 
 Write-Host ""
 Write-Host "=====================================================" -ForegroundColor Blue
@@ -89,11 +100,12 @@ try {
   Write-Warn "Using fallback v1.0.0 release URL"
 }
 
-Invoke-WebRequest -Uri $fwUrl -OutFile $fwPath -Headers $headers -UseBasicParsing
+Download-Fast $fwUrl $fwPath
 if ($sumUrl) {
+  $sumPath = Join-Path $WorkDir "SHA256SUMS.txt"
   try {
-    $sumText = (Invoke-WebRequest -Uri $sumUrl -Headers $headers -UseBasicParsing).Content
-    $expectedLine = ($sumText -split "`n") | Where-Object { $_ -match [regex]::Escape($fwName) } | Select-Object -First 1
+    Download-Fast $sumUrl $sumPath
+    $expectedLine = Get-Content $sumPath | Where-Object { $_ -match [regex]::Escape($fwName) } | Select-Object -First 1
     if ($expectedLine -match '([a-fA-F0-9]{64})') {
       $expectedHash = $matches[1].ToLower()
       $actualHash = (Get-FileHash $fwPath -Algorithm SHA256).Hash.ToLower()
@@ -126,8 +138,8 @@ if (-not $esptool) {
   $espZip = Join-Path $WorkDir "esptool.zip"
   $espDir = Join-Path $WorkDir "esptool-bin"
   if (Test-Path $espDir) { Remove-Item $espDir -Recurse -Force }
-  Write-Host "    Downloading official Espressif esptool..."
-  Invoke-WebRequest -Uri $espUrl -OutFile $espZip -Headers $headers -UseBasicParsing
+  Write-Host "    Downloading official Espressif esptool (~65 MB, first time only)..."
+  Download-Fast $espUrl $espZip
   Expand-Archive -Path $espZip -DestinationPath $espDir -Force
   Remove-Item $espZip -Force -ErrorAction SilentlyContinue
   $esptool = Get-ChildItem -Path $espDir -Filter "esptool.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
