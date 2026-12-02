@@ -43,7 +43,7 @@ extern "C" {
 
 #include "web_ui.h"
 
-#define FW_VERSION        "2.0.0"
+#define FW_VERSION        "1.0.0"
 #define AP_DEFAULT_SSID   "NodeMCU-Repeater"
 #define AP_DEFAULT_PASS   "12345678"
 #define NAPT_PORT         24
@@ -162,9 +162,11 @@ static const uint16_t PING_ID = 0xA826;
 String cachedScanJson;
 unsigned long cachedScanAtMs = 0;
 
-// ── OTA State ───────────────────────────────────────────────
+// ── OTA & Auth Rate-Limit State ─────────────────────────────
 bool otaAuthOk = false;
 String otaError;
+uint8_t authFailCount = 0;
+unsigned long authLockedUntilMs = 0;
 
 // ── Forward Declarations ────────────────────────────────────
 uint32_t calcCrc32(const uint8_t* data, size_t len);
@@ -811,16 +813,53 @@ void pollPingTimeout() {
 }
 
 // ── Auth & HTTP Handlers ────────────────────────────────────
+void sendSecHeaders() {
+  server.sendHeader(F("X-Content-Type-Options"), F("nosniff"));
+  server.sendHeader(F("X-Frame-Options"), F("SAMEORIGIN"));
+  server.sendHeader(F("Referrer-Policy"), F("no-referrer"));
+}
+
+bool isAuthRateLimited() {
+  if (authLockedUntilMs == 0) return false;
+  if ((long)(millis() - authLockedUntilMs) < 0) return true;
+  authLockedUntilMs = 0;
+  authFailCount = 0;
+  return false;
+}
+
+void recordAuthAttempt(bool ok) {
+  if (ok) {
+    authFailCount = 0;
+    authLockedUntilMs = 0;
+  } else {
+    if (authFailCount < 250) authFailCount++;
+    if (authFailCount >= 5) {
+      authLockedUntilMs = millis() + 30000UL;
+    }
+  }
+}
+
 bool checkAuth() {
   if (cfg.uiPass[0] == '\0') return true;
+  if (isAuthRateLimited()) {
+    sendSecHeaders();
+    server.send(429, F("application/json"), F("{\"error\":\"rate_limited\"}"));
+    return false;
+  }
   String hdr = server.header(F("X-Pin"));
-  if (hdr.equalsConstantTime(String(cfg.uiPass))) return true;
+  if (hdr.equalsConstantTime(String(cfg.uiPass))) {
+    recordAuthAttempt(true);
+    return true;
+  }
+  recordAuthAttempt(false);
+  sendSecHeaders();
   server.send(401, F("application/json"), F("{\"error\":\"locked\"}"));
   return false;
 }
 
 void handleRoot() {
   lastHttpMs = millis();
+  sendSecHeaders();
   if (server.hasHeader(F("If-None-Match")) &&
       server.header(F("If-None-Match")) == FPSTR(UI_ETAG)) {
     server.send(304, F("text/plain"), F(""));
@@ -848,10 +887,22 @@ void handleNotFound() {
 }
 
 void handleAuthAPI() {
+  sendSecHeaders();
+  server.sendHeader(F("Cache-Control"), F("no-store"));
+  if (cfg.uiPass[0] == '\0') {
+    server.send(200, F("application/json"), F("{\"ok\":true}"));
+    return;
+  }
+  if (isAuthRateLimited()) {
+    server.send(429, F("application/json"), F("{\"ok\":false,\"error\":\"Too many attempts, wait 30s\"}"));
+    return;
+  }
   String pin = server.arg(F("pin"));
-  if (cfg.uiPass[0] == '\0' || pin.equalsConstantTime(String(cfg.uiPass))) {
+  if (pin.equalsConstantTime(String(cfg.uiPass))) {
+    recordAuthAttempt(true);
     server.send(200, F("application/json"), F("{\"ok\":true}"));
   } else {
+    recordAuthAttempt(false);
     server.send(401, F("application/json"), F("{\"ok\":false}"));
   }
 }
@@ -863,13 +914,20 @@ void handleStatusAPI() {
   const size_t cap = sizeof(buf);
 
   // If locked, send minimal non-sensitive payload
-  if (cfg.uiPass[0] != '\0' && !server.header(F("X-Pin")).equalsConstantTime(String(cfg.uiPass))) {
-    p = appendStr(buf, cap, p, "{\"locked\":true,\"apSsid\":\"");
-    p = appendJsonEsc(buf, cap, p, cfg.apSSID);
-    p = appendStr(buf, cap, p, "\"}");
-    server.sendHeader(F("Cache-Control"), F("no-store"));
-    server.send(200, F("application/json"), buf);
-    return;
+  if (cfg.uiPass[0] != '\0') {
+    String xpin = server.header(F("X-Pin"));
+    bool ok = (!isAuthRateLimited() && xpin.equalsConstantTime(String(cfg.uiPass)));
+    if (!ok) {
+      if (xpin.length() > 0 && !isAuthRateLimited()) recordAuthAttempt(false);
+      p = appendStr(buf, cap, p, "{\"locked\":true,\"apSsid\":\"");
+      p = appendJsonEsc(buf, cap, p, cfg.apSSID);
+      p = appendStr(buf, cap, p, "\"}");
+      sendSecHeaders();
+      server.sendHeader(F("Cache-Control"), F("no-store"));
+      server.send(200, F("application/json"), buf);
+      return;
+    }
+    recordAuthAttempt(true);
   }
 
   bool on = (WiFi.status() == WL_CONNECTED);
@@ -971,6 +1029,7 @@ void handleStatusAPI() {
   p = appendStr(buf, cap, p, "]}");
 
   server.sendHeader(F("Cache-Control"), F("no-store"));
+  sendSecHeaders();
   server.send(200, F("application/json"), buf);
 }
 
@@ -1215,8 +1274,13 @@ void handleOtaUpload() {
   HTTPUpload& up = server.upload();
   if (up.status == UPLOAD_FILE_START) {
     otaError = "";
-    otaAuthOk = (cfg.uiPass[0] == '\0' || server.header(F("X-Pin")).equalsConstantTime(String(cfg.uiPass)));
-    if (!otaAuthOk) return;
+    otaAuthOk = (cfg.uiPass[0] == '\0' ||
+                 (!isAuthRateLimited() && server.header(F("X-Pin")).equalsConstantTime(String(cfg.uiPass))));
+    if (!otaAuthOk) {
+      if (cfg.uiPass[0] != '\0') recordAuthAttempt(false);
+      return;
+    }
+    recordAuthAttempt(true);
     setNapt(false);
     uint32_t maxSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
     if (!Update.begin(maxSpace, U_FLASH)) {

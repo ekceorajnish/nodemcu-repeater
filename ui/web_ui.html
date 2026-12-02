@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>NodeMCU Repeater v2</title>
+<title>NodeMCU Repeater</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
@@ -47,13 +47,14 @@ body{padding-bottom:76px;background-image:radial-gradient(circle at 15% 0%,rgba(
 .tline{height:2px;width:22px;background:var(--line);position:relative;border-radius:2px}
 .tline.on{background:linear-gradient(90deg,var(--pri),var(--ok))}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
-.btn{min-height:42px;padding:10px 14px;border:0;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .08s,opacity .15s;flex:1}
+.btn{width:100%;min-height:42px;padding:10px 14px;border:0;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .08s,opacity .15s}
+.btns .btn{width:auto;flex:1}
 .btn:active{transform:scale(.98);opacity:.85}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .bp{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff}
 .bg{background:var(--sub);color:var(--txt);border:1px solid var(--line)}
 .bd{background:rgba(239,68,68,.14);color:#fca5a5;border:1px solid rgba(239,68,68,.32)}
-.bsm{flex:0 0 auto;min-height:32px;padding:5px 11px;font-size:12px;border-radius:8px}
+.bsm,.btns .bsm{width:auto;flex:0 0 auto;min-height:32px;padding:5px 11px;font-size:12px;border-radius:8px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .g4{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(min-width:520px){.g4{grid-template-columns:repeat(4,1fr)}}
@@ -301,7 +302,7 @@ input:focus,select:focus{border-color:var(--pri)}
 
     <div class="grid2">
       <div class="card">
-        <div class="hd"><span>Hardware &amp; Network</span><span id="d-ver">v2.0.0</span></div>
+        <div class="hd"><span>Hardware &amp; Network</span><span id="d-ver">v1.0.0</span></div>
         <div class="row"><span>Admin URL</span><b id="d-url">192.168.4.1 / repeater.local</b></div>
         <div class="row"><span>Gateway / DNS</span><b id="d-gw">--</b></div>
         <div class="row"><span>Heap / Frag</span><b id="d-heap">--</b></div>
