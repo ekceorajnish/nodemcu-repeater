@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>NodeMCU Repeater v2</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#070c17;--bg2:#0d1526;--card:#111c33;--sub:#0a1120;--line:#1e2d4a;
+  --txt:#f1f5f9;--mut:#8fa3bf;--pri:#38bdf8;--pri2:#2563eb;
+  --ok:#10b981;--warn:#f59e0b;--err:#ef4444;--r:14px
+}
+html,body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;line-height:1.4;-webkit-font-smoothing:antialiased}
+body{padding-bottom:76px;background-image:radial-gradient(circle at 15% 0%,rgba(56,189,248,.09),transparent 42%),radial-gradient(circle at 88% 10%,rgba(37,99,235,.08),transparent 38%)}
+.top{position:sticky;top:0;z-index:30;background:rgba(13,21,38,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--pri),var(--pri2));display:grid;place-items:center;flex-shrink:0;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+.brand-t{min-width:0}
+.brand-t b{display:block;font-size:15px;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand-t small{display:block;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-r{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.chip{font-size:10px;font-weight:700;padding:4px 8px;border-radius:99px;border:1px solid var(--line);background:var(--sub);color:var(--mut);letter-spacing:.3px}
+.tag{font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;display:inline-flex;align-items:center;gap:5px;text-transform:uppercase;letter-spacing:.4px}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.tag-ok{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.35)}
+.tag-ok .dot{box-shadow:0 0 8px #34d399;animation:pulse 2s infinite}
+.tag-try{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35)}
+.tag-off{background:rgba(239,68,68,.15);color:#fca5a5;border:1px solid rgba(239,68,68,.3)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.wrap{max-width:780px;margin:0 auto;padding:14px}
+.pg{display:none}
+.pg.on{display:block;animation:fade .16s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.grid2{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:680px){.grid2{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px;margin-bottom:12px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+.grid2 .card{margin-bottom:0}
+.hd{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.ssid-big{font-size:20px;font-weight:700;letter-spacing:-.3px;word-break:break-word}
+.subtxt{font-size:12px;color:var(--mut);margin-top:2px}
+.topo{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:6px;background:var(--sub);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px}
+.tnode{text-align:center;min-width:0}
+.tnode b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tnode span{display:block;font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tline{height:2px;width:22px;background:var(--line);position:relative;border-radius:2px}
+.tline.on{background:linear-gradient(90deg,var(--pri),var(--ok))}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:42px;padding:10px 14px;border:0;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .08s,opacity .15s;flex:1}
+.btn:active{transform:scale(.98);opacity:.85}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bp{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff}
+.bg{background:var(--sub);color:var(--txt);border:1px solid var(--line)}
+.bd{background:rgba(239,68,68,.14);color:#fca5a5;border:1px solid rgba(239,68,68,.32)}
+.bsm{flex:0 0 auto;min-height:32px;padding:5px 11px;font-size:12px;border-radius:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g4{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(min-width:520px){.g4{grid-template-columns:repeat(4,1fr)}}
+.st{background:var(--sub);border:1px solid var(--line);border-radius:11px;padding:10px 11px}
+.st b{display:block;font-size:15px;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st span{font-size:11px;color:var(--mut)}
+.spd-row{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:8px}
+.spd-v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.spd-dl{color:var(--pri)}
+.spd-ul{color:var(--ok)}
+.chart{width:100%;height:68px;background:var(--sub);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px}
+.chart svg{width:100%;height:100%;display:block}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;gap:10px}
+.row:last-child{border-bottom:0}
+.row span{color:var(--mut)}
+.row b{text-align:right;word-break:break-all;font-variant-numeric:tabular-nums}
+.srch{display:flex;gap:8px;margin-bottom:12px}
+.net{display:flex;align-items:center;justify-content:space-between;padding:11px 12px;background:var(--sub);border:1px solid var(--line);border-radius:11px;margin-bottom:8px;cursor:pointer;transition:border-color .15s,background .15s}
+.net:hover,.net.sel{border-color:var(--pri);background:rgba(56,189,248,.08)}
+.net-n{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.net-m{font-size:11px;color:var(--mut);margin-top:2px}
+.badge{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(16,185,129,.18);color:#34d399;font-weight:700}
+.sig{display:flex;align-items:flex-end;gap:2px;height:16px;flex-shrink:0;margin-left:8px}
+.sig i{display:block;width:3px;border-radius:1px;background:#26354d}
+.sig i.on{background:var(--ok)}
+.sig.m i.on{background:var(--warn)}
+.sig.w i.on{background:var(--err)}
+.fld{margin-bottom:10px}
+.fld label{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-bottom:4px}
+input,select{width:100%;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--sub);color:#fff;font-size:14px;outline:0}
+input:focus,select:focus{border-color:var(--pri)}
+.pw{position:relative}
+.pw input{padding-right:56px}
+.pw button{position:absolute;right:8px;top:7px;height:28px;padding:0 8px;border:0;background:none;color:var(--pri);font-size:12px;font-weight:600;cursor:pointer}
+.sw{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--sub);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;font-size:13px}
+.sw input{width:20px;height:20px;accent-color:var(--pri)}
+.msg{padding:10px 12px;border-radius:10px;font-size:12.5px;margin-bottom:10px;display:none}
+.msg.on{display:block}
+.mok{background:rgba(16,185,129,.14);color:#6ee7b7;border:1px solid rgba(16,185,129,.3)}
+.merr{background:rgba(239,68,68,.14);color:#fca5a5;border:1px solid rgba(239,68,68,.3)}
+.minf{background:rgba(56,189,248,.14);color:#7dd3fc;border:1px solid rgba(56,189,248,.3)}
+.nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:rgba(13,21,38,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;height:60px;padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;background:0;border:0;color:var(--mut);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.nav button.on{color:var(--pri)}
+.nav svg{width:20px;height:20px}
+.empty{text-align:center;color:var(--mut);padding:18px 8px;font-size:13px}
+.pbar{height:8px;background:var(--sub);border-radius:99px;overflow:hidden;border:1px solid var(--line);margin-top:8px;display:none}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pri),var(--ok));transition:width .15s}
+.lock{position:fixed;inset:0;z-index:99;background:rgba(7,12,23,.95);backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;padding:18px}
+.lock.on{display:flex}
+.lock-c{width:100%;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+</style>
+</head>
+<body>
+
+<div id="lock" class="lock">
+  <div class="lock-c">
+    <div style="font-size:17px;font-weight:700;margin-bottom:4px">Admin Locked</div>
+    <div class="subtxt" style="margin-bottom:12px">Enter device PIN to manage repeater settings.</div>
+    <div id="l-msg" class="msg"></div>
+    <form onsubmit="unlock(event)">
+      <div class="fld"><input type="password" id="l-pin" placeholder="Enter PIN" required></div>
+      <button type="submit" class="btn bp">Unlock Dashboard</button>
+    </form>
+  </div>
+</div>
+
+<div class="top">
+  <div class="brand">
+    <div class="logo">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="#fff"/></svg>
+    </div>
+    <div class="brand-t">
+      <b>NodeMCU Repeater</b>
+      <small id="t-ap">Initializing...</small>
+    </div>
+  </div>
+  <div class="top-r">
+    <span class="chip" id="t-cpu">160MHz</span>
+    <div id="t-tag" class="tag tag-off"><i class="dot"></i><span>Offline</span></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- PAGE 0: DASHBOARD -->
+  <div id="p0" class="pg on">
+    <div id="h-msg" class="msg"></div>
+
+    <div class="card">
+      <div class="hero-top">
+        <div style="min-width:0">
+          <div class="hd" style="margin-bottom:4px"><span id="h-napt">NAPT Standby</span></div>
+          <div class="ssid-big" id="h-ssid">Not Connected</div>
+          <div class="subtxt" id="h-sub">Select a 2.4 GHz WiFi network to bridge &amp; extend.</div>
+        </div>
+        <button id="b-ping" class="btn bg bsm" onclick="runPing()">Test Link</button>
+      </div>
+
+      <div class="topo">
+        <div class="tnode"><b id="tp-sta">Router</b><span id="tp-sig">--</span></div>
+        <div id="tl1" class="tline"></div>
+        <div class="tnode"><b>ESP8266</b><span id="tp-ch">CH --</span></div>
+        <div id="tl2" class="tline"></div>
+        <div class="tnode"><b id="tp-ap">Hotspot</b><span id="tp-cli">0 clients</span></div>
+      </div>
+
+      <div class="btns">
+        <button class="btn bp" onclick="tab(1)">Choose WiFi</button>
+        <button id="b-reconn" class="btn bg bsm" style="display:none" onclick="reconnSta()">Reconnect</button>
+        <button id="b-disc" class="btn bd bsm" style="display:none" onclick="askConfirm(this,disconnectSta)">Disconnect</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hd"><span>Live Throughput</span><span id="h-pps">0 pkt/s</span></div>
+      <div class="spd-row">
+        <div><small class="subtxt">Download</small><div class="spd-v spd-dl" id="sp-dl">0 KB/s</div></div>
+        <div style="text-align:right"><small class="subtxt">Upload</small><div class="spd-v spd-ul" id="sp-ul">0 KB/s</div></div>
+      </div>
+      <div class="chart"><svg id="spark" viewBox="0 0 280 68" preserveAspectRatio="none"></svg></div>
+      <div class="g4">
+        <div class="st"><b id="st-rx">0 MB</b><span>Session RX</span></div>
+        <div class="st"><b id="st-tx">0 MB</b><span>Session TX</span></div>
+        <div class="st"><b id="st-gw">--</b><span>Router Ping</span></div>
+        <div class="st"><b id="st-net">--</b><span>Internet Ping</span></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="hd"><span>System Health</span><span id="h-up">0s</span></div>
+        <div class="g2">
+          <div class="st"><b id="h-sig">--</b><span>Signal</span></div>
+          <div class="st"><b id="h-cli">0</b><span>Devices</span></div>
+          <div class="st"><b id="h-ip">--</b><span>WAN IP</span></div>
+          <div class="st"><b id="h-mem">--</b><span>Free RAM</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="hd"><span>Connected Devices</span><button class="btn bg bsm" onclick="loadStatus(1)">Refresh</button></div>
+        <div id="cli-box"><div class="empty">No devices connected</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 1: WIFI SCAN & CONNECT -->
+  <div id="p1" class="pg">
+    <div id="c-box" class="card" style="display:none">
+      <div class="hd"><span id="c-title">Connect to WiFi</span><button class="btn bg bsm" onclick="hideConn()">Cancel</button></div>
+      <div id="c-msg" class="msg"></div>
+      <form onsubmit="doConnect(event)">
+        <div class="fld" id="c-ssid-f" style="display:none">
+          <label>WiFi Name (SSID)</label>
+          <input type="text" id="c-ssid" maxlength="32" placeholder="Hidden or manual SSID">
+        </div>
+        <div class="fld">
+          <label>Password <span id="c-sec" style="color:var(--pri)"></span></label>
+          <div class="pw">
+            <input type="password" id="c-pass" maxlength="64" placeholder="Leave blank if Open">
+            <button type="button" onclick="togPw('c-pass',this)">Show</button>
+          </div>
+        </div>
+        <button type="submit" id="c-btn" class="btn bp">Connect &amp; Bridge</button>
+      </form>
+    </div>
+
+    <div class="srch">
+      <button id="s-btn" class="btn bp" onclick="scanNets(1)">Scan WiFi</button>
+      <button class="btn bg bsm" onclick="pickNet('',0,'Open',1)">Manual</button>
+    </div>
+
+    <div class="fld">
+      <input type="search" id="s-flt" placeholder="Filter nearby networks..." oninput="renderNets()">
+    </div>
+
+    <div class="card">
+      <div class="hd"><span>2.4 GHz Networks</span><span id="s-cnt">--</span></div>
+      <div id="s-list"><div class="empty">Tap Scan WiFi to discover networks</div></div>
+    </div>
+  </div>
+
+  <!-- PAGE 2: SETTINGS -->
+  <div id="p2" class="pg">
+    <div id="s-msg" class="msg"></div>
+    <form onsubmit="saveAP(event)">
+      <div class="grid2" style="margin-bottom:12px">
+        <div class="card">
+          <div class="hd"><span>Hotspot Configuration</span></div>
+          <div class="fld"><label>Hotspot Name (SSID)</label><input type="text" id="a-ssid" maxlength="32" required></div>
+          <div class="fld">
+            <label>Password (8+ chars)</label>
+            <div class="pw">
+              <input type="password" id="a-pass" minlength="8" maxlength="64" required>
+              <button type="button" onclick="togPw('a-pass',this)">Show</button>
+            </div>
+          </div>
+          <div class="g2">
+            <div class="fld"><label>Channel</label><select id="a-ch"></select></div>
+            <div class="fld"><label>Max Clients</label><select id="a-max"><option value="2">2</option><option value="4">4</option><option value="6">6</option><option value="8">8</option></select></div>
+          </div>
+          <label class="sw"><span>Hide Hotspot SSID</span><input type="checkbox" id="a-hid"></label>
+        </div>
+
+        <div class="card">
+          <div class="hd"><span>Speed &amp; Radio Boost</span></div>
+          <div class="fld">
+            <label>DNS Resolver</label>
+            <select id="a-dns" onchange="togCustomDns()">
+              <option value="0">Auto (Upstream Router)</option>
+              <option value="1">Cloudflare (1.1.1.1) — Fastest</option>
+              <option value="2">Google (8.8.8.8)</option>
+              <option value="3">Quad9 (9.9.9.9)</option>
+              <option value="4">Custom IP</option>
+            </select>
+          </div>
+          <div class="fld" id="a-cdns-f" style="display:none"><label>Custom DNS IP</label><input type="text" id="a-cdns" placeholder="1.1.1.1"></div>
+          <div class="g2">
+            <div class="fld">
+              <label>Wi-Fi Mode</label>
+              <select id="a-phy">
+                <option value="3">802.11n (Fastest)</option>
+                <option value="2">802.11g (Balanced)</option>
+                <option value="1">802.11b (Long Range)</option>
+              </select>
+            </div>
+            <div class="fld">
+              <label>TX Power</label>
+              <select id="a-pwr">
+                <option value="82">Max (20.5 dBm)</option>
+                <option value="68">High (17 dBm)</option>
+                <option value="52">Medium (13 dBm)</option>
+                <option value="32">Low (8 dBm)</option>
+              </select>
+            </div>
+          </div>
+          <div class="fld"><label>Admin PIN <span id="a-pinst" style="color:var(--pri)"></span></label><input type="password" id="a-pin" maxlength="32" placeholder="Leave blank to keep / disable"></div>
+          <label class="sw" id="a-cpin-w" style="display:none"><span>Remove Admin PIN</span><input type="checkbox" id="a-cpin"></label>
+          <label class="sw"><span>Status LED Active</span><input type="checkbox" id="a-led"></label>
+        </div>
+      </div>
+
+      <button type="submit" id="a-btn" class="btn bp" style="margin-bottom:12px">Save &amp; Apply Settings</button>
+    </form>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="hd"><span>Hardware &amp; Network</span><span id="d-ver">v2.0.0</span></div>
+        <div class="row"><span>Admin URL</span><b id="d-url">192.168.4.1 / repeater.local</b></div>
+        <div class="row"><span>Gateway / DNS</span><b id="d-gw">--</b></div>
+        <div class="row"><span>Heap / Frag</span><b id="d-heap">--</b></div>
+        <div class="row"><span>STA MAC</span><b id="d-smac">--</b></div>
+        <div class="row"><span>Hotspot MAC</span><b id="d-amac">--</b></div>
+      </div>
+
+      <div class="card">
+        <div class="hd"><span>Firmware OTA &amp; Power</span></div>
+        <div class="fld">
+          <label>Upload Firmware (.bin)</label>
+          <input type="file" id="ota-f" accept=".bin" style="padding:8px">
+          <div class="pbar" id="ota-pb"><i id="ota-bi"></i></div>
+        </div>
+        <div class="btns">
+          <button type="button" class="btn bp bsm" onclick="uploadOta()">Flash OTA</button>
+          <button type="button" class="btn bg" onclick="askConfirm(this,rebootDev)">Reboot</button>
+          <button type="button" class="btn bd" onclick="askConfirm(this,resetDev)">Factory Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="nav">
+  <button id="n0" class="on" onclick="tab(0)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+    Dashboard
+  </button>
+  <button id="n1" onclick="tab(1)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+    WiFi
+  </button>
+  <button id="n2" onclick="tab(2)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.42 1.08H21a2 2 0 0 1 0 4h-.09c-.65.08-1.16.48-1.51 1.08z"/></svg>
+    Settings
+  </button>
+</div>
+
+<script>
+var curTab=0,scanned=0,apLoaded=0,busy=0,inFlight=0,scanT=null,connT=null,pingT=null,confBtn=null,confT=null;
+var netsCache=[],rxHist=[],txHist=[],selCh=0,pinTok=sessionStorage.getItem('rpin')||'';
+function $(i){return document.getElementById(i)}
+
+(function(){
+  var s=$('a-ch');
+  for(var i=1;i<=13;i++){var o=document.createElement('option');o.value=i;o.text='Channel '+i;s.appendChild(o);}
+  for(var k=0;k<28;k++){rxHist.push(0);txHist.push(0);}
+})();
+
+function tab(i){
+  curTab=i;
+  for(var k=0;k<3;k++){
+    $('p'+k).className='pg'+(k===i?' on':'');
+    $('n'+k).className=(k===i?'on':'');
+  }
+  if(i===1&&!scanned){scanned=1;scanNets(0);}
+}
+function togPw(id,b){var e=$(id);e.type=e.type==='password'?'text':'password';b.textContent=e.type==='password'?'Show':'Hide'}
+function togCustomDns(){$('a-cdns-f').style.display=$('a-dns').value==='4'?'block':'none'}
+function showMsg(id,c,t){var e=$(id);e.className='msg on '+c;e.textContent=t}
+function hideMsg(id){$(id).className='msg'}
+
+function askConfirm(btn,fn){
+  if(btn.dataset.ok==='1'){clearTimeout(confT);btn.dataset.ok='0';btn.textContent=btn.dataset.lbl;fn();return;}
+  if(confBtn&&confBtn!==btn){confBtn.dataset.ok='0';confBtn.textContent=confBtn.dataset.lbl;}
+  btn.dataset.lbl=btn.textContent;btn.dataset.ok='1';btn.textContent='Tap again';
+  confBtn=btn;confT=setTimeout(function(){btn.dataset.ok='0';btn.textContent=btn.dataset.lbl;},3000);
+}
+
+function api(url,opts,cb){
+  var x=new XMLHttpRequest();
+  x.open(opts&&opts.body?'POST':'GET',url,true);
+  x.timeout=(opts&&opts.timeout)||4500;
+  if(pinTok)x.setRequestHeader('X-Pin',pinTok);
+  if(opts&&opts.body&&!(opts.body instanceof FormData))x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
+  x.onreadystatechange=function(){
+    if(x.readyState!==4)return;
+    if(x.status===401){$('lock').className='lock on';cb(new Error('auth'));return;}
+    if(x.status>=200&&x.status<300){try{cb(null,JSON.parse(x.responseText));}catch(e){cb(e);}}
+    else cb(new Error('HTTP '+x.status));
+  };
+  x.ontimeout=function(){cb(new Error('timeout'));};
+  x.onerror=function(){cb(new Error('net'));};
+  x.send(opts&&opts.body?opts.body:null);
+}
+
+function unlock(e){
+  e.preventDefault();
+  var p=$('l-pin').value;
+  api('/api/auth',{body:'pin='+encodeURIComponent(p)},function(err,d){
+    if(err||!d||!d.ok){showMsg('l-msg','merr','Invalid PIN');return;}
+    pinTok=p;sessionStorage.setItem('rpin',p);$('lock').className='lock';hideMsg('l-msg');loadStatus(1);
+  });
+}
+
+function pct(r){return Math.max(0,Math.min(100,2*(r+100)))}
+function fmtRate(b){
+  if(b>=131072)return (b*8/1000000).toFixed(2)+' Mbps';
+  if(b>=1024)return (b/1024).toFixed(1)+' KB/s';
+  return b+' B/s';
+}
+function fmtBytes(b){
+  if(b>=1073741824)return (b/1073741824).toFixed(2)+' GB';
+  if(b>=1048576)return (b/1048576).toFixed(1)+' MB';
+  if(b>=1024)return (b/1024).toFixed(0)+' KB';
+  return b+' B';
+}
+function fmtDur(s){
+  if(s>=3600)return Math.floor(s/3600)+'h '+Math.floor((s%3600)/60)+'m';
+  if(s>=60)return Math.floor(s/60)+'m '+(s%60)+'s';
+  return s+'s';
+}
+
+function mkSig(r){
+  var l=r>-55?4:r>-67?3:r>-78?2:r>-88?1:0;
+  var d=document.createElement('div');
+  d.className='sig'+(l===2?' m':l<2?' w':'');
+  for(var i=0;i<4;i++){var b=document.createElement('i');b.style.height=(4+i*3)+'px';if(i<l)b.className='on';d.appendChild(b);}
+  return d;
+}
+
+function drawSpark(){
+  var max=1024;
+  for(var i=0;i<rxHist.length;i++){if(rxHist[i]>max)max=rxHist[i];if(txHist[i]>max)max=txHist[i];}
+  var mk=function(arr,col,fill){
+    var pts='',w=280,h=68,n=arr.length-1;
+    for(var i=0;i<=n;i++){
+      var x=(i*w/n).toFixed(1),y=(h-4-((arr[i]/max)*(h-10))).toFixed(1);
+      pts+=(i?' L':'M')+x+' '+y;
+    }
+    return (fill?'<path d="'+pts+' L280 68 L0 68 Z" fill="'+fill+'"/>':'')+
+      '<path d="'+pts+'" fill="none" stroke="'+col+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+  };
+  $('spark').innerHTML=mk(rxHist,'#38bdf8','rgba(56,189,248,.14)')+mk(txHist,'#10b981','');
+}
+
+function loadStatus(force){
+  if(inFlight||(busy&&!force)||document.hidden)return;
+  inFlight=1;
+  api('/api/status',null,function(err,d){
+    inFlight=0;
+    if(err||!d)return;
+    if(d.locked){$('lock').className='lock on';$('t-ap').textContent=d.apSsid;return;}
+
+    var on=d.connected,trying=(d.connState==='trying');
+    $('t-tag').className='tag '+(on?'tag-ok':trying?'tag-try':'tag-off');
+    $('t-tag').lastChild.textContent=on?'Online':trying?'Connecting':'Offline';
+    $('t-ap').textContent=d.apSsid+' • '+d.clients+' device'+(d.clients===1?'':'s');
+    $('t-cpu').textContent=d.cpuMhz+'MHz';
+
+    $('h-napt').textContent=d.napt?'NAPT Bridge Active':trying?'Negotiating Link':'Setup Mode';
+    $('h-ssid').textContent=on?d.ssid:(d.savedSsid?d.savedSsid+' (Disconnected)':'Not Connected');
+    $('h-sub').textContent=on?('Bridging 2.4 GHz on CH '+d.ch+' • '+pct(d.rssi)+'% signal'):(d.connErr||('Connect to a 2.4 GHz network to extend WiFi.'));
+
+    $('tp-sta').textContent=on?d.ssid:'No Router';
+    $('tp-sig').textContent=on?(d.rssi+' dBm'):'--';
+    $('tp-ch').textContent='CH '+d.apCh;
+    $('tp-ap').textContent=d.apSsid;
+    $('tp-cli').textContent=d.clients+' / '+d.maxCli+' max';
+    $('tl1').className='tline'+(on?' on':'');
+    $('tl2').className='tline'+(d.napt?' on':'');
+
+    $('b-disc').style.display=(on||d.savedSsid)?'inline-flex':'none';
+    $('b-reconn').style.display=(!on&&d.savedSsid)?'inline-flex':'none';
+
+    $('h-sig').textContent=on?(d.rssi+' dBm ('+pct(d.rssi)+'%)'):'--';
+    $('h-cli').textContent=d.clients+' / '+d.maxCli;
+    $('h-ip').textContent=on?d.ip:'--';
+    $('h-mem').textContent=d.heap+' KB';
+    $('h-up').textContent=d.uptime;
+
+    rxHist.shift();rxHist.push(d.rxBps||0);
+    txHist.shift();txHist.push(d.txBps||0);
+    drawSpark();
+    $('sp-dl').textContent=fmtRate(d.rxBps||0);
+    $('sp-ul').textContent=fmtRate(d.txBps||0);
+    $('h-pps').textContent=(d.pps||0)+' pkt/s';
+    $('st-rx').textContent=fmtBytes(d.rxTot||0);
+    $('st-tx').textContent=fmtBytes(d.txTot||0);
+    $('st-gw').textContent=d.gwMs>=0?(d.gwMs+' ms'):'--';
+    $('st-net').textContent=d.netMs>=0?(d.netMs+' ms'):'--';
+
+    $('d-ver').textContent='v'+d.ver;
+    $('d-url').textContent=d.apIp+' / repeater.local';
+    $('d-gw').textContent=on?(d.gw+' / '+d.dns):'--';
+    $('d-heap').textContent=d.heap+' KB ('+d.frag+'% frag)';
+    $('d-smac').textContent=d.staMac;
+    $('d-amac').textContent=d.apMac;
+
+    var cb=$('cli-box');cb.innerHTML='';
+    if(!d.cl||!d.cl.length){
+      cb.innerHTML='<div class="empty">No devices connected</div>';
+    }else{
+      for(var i=0;i<d.cl.length;i++){
+        var rw=document.createElement('div');rw.className='row';
+        var lf=document.createElement('div');
+        var b=document.createElement('b');b.textContent=d.cl[i].ip;b.style.display='block';b.style.textAlign='left';
+        var s=document.createElement('span');s.textContent=d.cl[i].mac;s.style.fontSize='11px';
+        lf.appendChild(b);lf.appendChild(s);
+        var rt=document.createElement('span');rt.textContent=fmtDur(d.cl[i].up||0);
+        rw.appendChild(lf);rw.appendChild(rt);cb.appendChild(rw);
+      }
+    }
+
+    if(!apLoaded){
+      apLoaded=1;
+      $('a-ssid').value=d.apSsid;
+      $('a-pass').value=d.apPass;
+      $('a-ch').value=d.apCh;
+      $('a-max').value=d.maxCli;
+      $('a-hid').checked=!!d.apHidden;
+      $('a-dns').value=d.dnsMode;
+      $('a-cdns').value=d.customDns||'';
+      togCustomDns();
+      $('a-phy').value=d.phy;
+      $('a-pwr').value=d.txQ;
+      $('a-led').checked=!!d.led;
+      $('a-pinst').textContent=d.hasPin?'Enabled':'Off';
+      $('a-cpin-w').style.display=d.hasPin?'flex':'none';
+      $('a-cpin').checked=false;
+      $('a-pin').value='';
+    }
+  });
+}
+
+function runPing(){
+  if(pingT){clearTimeout(pingT);pingT=null;}
+  $('b-ping').disabled=1;$('b-ping').textContent='Testing...';
+  var poll=function(n){
+    api('/api/ping'+(n===0?'?run=1':''),null,function(err,d){
+      if(err){$('b-ping').disabled=0;$('b-ping').textContent='Test Link';return;}
+      if(d.running&&n<12){pingT=setTimeout(function(){poll(n+1);},220);return;}
+      $('b-ping').disabled=0;$('b-ping').textContent='Test Link';
+      $('st-gw').textContent=d.gwMs>=0?(d.gwMs+' ms'):'Timeout';
+      $('st-net').textContent=d.netMs>=0?(d.netMs+' ms'):'Offline';
+    });
+  };
+  poll(0);
+}
+
+function scanNets(fresh){
+  if(scanT){clearTimeout(scanT);scanT=null;}
+  busy=1;$('s-btn').disabled=1;$('s-btn').textContent='Scanning...';
+  if(fresh||!netsCache.length)$('s-list').innerHTML='<div class="empty">Scanning 2.4 GHz channels...</div>';
+  pollScan(0,fresh);
+}
+
+function pollScan(tries,fresh){
+  api('/api/scan'+(fresh?'?fresh=1':''),null,function(err,d){
+    if(err){
+      if(tries<6){scanT=setTimeout(function(){pollScan(tries+1,0);},700);return;}
+      busy=0;$('s-btn').disabled=0;$('s-btn').textContent='Scan WiFi';
+      $('s-list').innerHTML='<div class="empty">Scan interrupted. Tap Scan WiFi.</div>';
+      return;
+    }
+    if(d.scanning){
+      if(tries<14){scanT=setTimeout(function(){pollScan(tries+1,0);},500);return;}
+      busy=0;$('s-btn').disabled=0;$('s-btn').textContent='Scan WiFi';
+      return;
+    }
+    busy=0;$('s-btn').disabled=0;$('s-btn').textContent='Scan WiFi';
+    netsCache=d.nets||[];
+    renderNets();
+  });
+}
+
+function renderNets(){
+  var q=($('s-flt').value||'').toLowerCase(),box=$('s-list');
+  var list=netsCache.filter(function(n){return !q||n.ssid.toLowerCase().indexOf(q)>=0;});
+  $('s-cnt').textContent=list.length+' found';
+  box.innerHTML='';
+  if(!list.length){box.innerHTML='<div class="empty">No matching 2.4 GHz networks</div>';return;}
+  for(var i=0;i<list.length;i++){(function(n){
+    var el=document.createElement('div');el.className='net';
+    el.onclick=function(){pickNet(n.ssid,n.ch,n.enc,0);};
+    var lf=document.createElement('div');lf.style.minWidth='0';lf.style.flex='1';
+    var nm=document.createElement('div');nm.className='net-n';
+    nm.textContent=n.ssid;
+    if(n.cur){var bg=document.createElement('span');bg.className='badge';bg.textContent='ACTIVE';nm.appendChild(bg);}
+    var mt=document.createElement('div');mt.className='net-m';
+    mt.textContent=n.enc+' • '+n.rssi+' dBm ('+pct(n.rssi)+'%) • CH '+n.ch;
+    lf.appendChild(nm);lf.appendChild(mt);
+    el.appendChild(lf);el.appendChild(mkSig(n.rssi));
+    box.appendChild(el);
+  })(list[i]);}
+}
+
+function pickNet(ssid,ch,enc,manual){
+  hideMsg('c-msg');selCh=ch||0;
+  $('c-box').style.display='block';
+  $('c-ssid-f').style.display=manual?'block':'none';
+  $('c-ssid').value=ssid||'';$('c-ssid').required=!!manual;
+  $('c-pass').value='';$('c-sec').textContent=enc||'';
+  $('c-title').textContent=manual?'Manual / Hidden WiFi':'Connect: '+ssid;
+  $('c-btn').disabled=0;$('c-btn').textContent='Connect & Bridge';
+  window.scrollTo({top:0,behavior:'smooth'});
+  setTimeout(function(){$(manual?'c-ssid':'c-pass').focus();},80);
+}
+function hideConn(){if(connT){clearInterval(connT);connT=null;}busy=0;$('c-box').style.display='none';}
+
+function doConnect(e){
+  e.preventDefault();
+  var ssid=$('c-ssid').value.trim(),pass=$('c-pass').value;
+  if(!ssid)return;
+  busy=1;$('c-btn').disabled=1;$('c-btn').textContent='Connecting...';
+  showMsg('c-msg','minf','Authenticating with "'+ssid+'"...');
+  api('/api/connect',{body:'ssid='+encodeURIComponent(ssid)+'&pass='+encodeURIComponent(pass)+'&ch='+selCh},function(err){
+    if(err){busy=0;$('c-btn').disabled=0;$('c-btn').textContent='Connect & Bridge';showMsg('c-msg','merr','Request failed');return;}
+    var n=0;
+    if(connT)clearInterval(connT);
+    connT=setInterval(function(){
+      n++;
+      api('/api/connect-status',null,function(e2,d){
+        if(e2){
+          if(n>18){
+            clearInterval(connT);connT=null;busy=0;$('c-btn').disabled=0;$('c-btn').textContent='Connect & Bridge';
+            showMsg('c-msg','minf','Hotspot channel synced. Reconnect to WiFi if page paused.');
+          }
+          return;
+        }
+        if(d.state==='ok'){
+          clearInterval(connT);connT=null;busy=0;$('c-btn').textContent='Connected!';
+          var m='Connected ('+d.ip+', CH '+d.ch+') — NAPT bridge active!';
+          if(d.apChChanged)m+=' Syncing hotspot to CH '+d.ch+'...';
+          showMsg('c-msg','mok',m);
+          setTimeout(function(){hideConn();tab(0);loadStatus(1);},d.apChChanged?2200:900);
+        }else if(d.state==='fail'){
+          clearInterval(connT);connT=null;busy=0;
+          showMsg('c-msg','merr',d.reason||'Connection failed. Check password & 2.4 GHz.');
+          $('c-btn').disabled=0;$('c-btn').textContent='Connect & Bridge';
+        }
+      });
+    },750);
+  });
+}
+
+function reconnSta(){
+  api('/api/reconnect',{body:'1'},function(){showMsg('h-msg','minf','Reconnecting to saved WiFi...');loadStatus(1);});
+}
+function disconnectSta(){
+  api('/api/disconnect',{body:'1'},function(){showMsg('h-msg','minf','Disconnected. NAPT stopped.');loadStatus(1);});
+}
+
+function saveAP(e){
+  e.preventDefault();
+  var p=$('a-pass').value;
+  if(p.length<8){showMsg('s-msg','merr','Hotspot password must be 8+ chars');return;}
+  $('a-btn').disabled=1;$('a-btn').textContent='Applying...';
+  var body='apSSID='+encodeURIComponent($('a-ssid').value.trim())+
+    '&apPass='+encodeURIComponent(p)+
+    '&apCh='+encodeURIComponent($('a-ch').value)+
+    '&maxCli='+encodeURIComponent($('a-max').value)+
+    '&apHid='+($('a-hid').checked?1:0)+
+    '&dnsMode='+encodeURIComponent($('a-dns').value)+
+    '&cDns='+encodeURIComponent($('a-cdns').value.trim())+
+    '&phy='+encodeURIComponent($('a-phy').value)+
+    '&txQ='+encodeURIComponent($('a-pwr').value)+
+    '&led='+($('a-led').checked?1:0)+
+    '&pin='+encodeURIComponent($('a-pin').value)+
+    '&cpin='+($('a-cpin').checked?1:0);
+  api('/api/save-ap',{body:body},function(err,d){
+    $('a-btn').disabled=0;$('a-btn').textContent='Save & Apply Settings';
+    if(err||!d||!d.ok){showMsg('s-msg','merr','Invalid settings');return;}
+    if($('a-cpin').checked){pinTok='';sessionStorage.removeItem('rpin');}
+    else if($('a-pin').value){pinTok=$('a-pin').value;sessionStorage.setItem('rpin',pinTok);}
+    showMsg('s-msg','mok',d.apRestart?'Saved! Updating hotspot radio...':'Settings applied live!');
+    apLoaded=0;setTimeout(function(){loadStatus(1);},d.apRestart?1500:250);
+  });
+}
+
+function uploadOta(){
+  var f=$('ota-f').files[0];
+  if(!f){showMsg('s-msg','merr','Choose a .bin firmware file first');return;}
+  var pb=$('ota-pb'),bi=$('ota-bi');pb.style.display='block';bi.style.width='0%';
+  var fd=new FormData();fd.append('firmware',f,f.name);
+  var x=new XMLHttpRequest();x.open('POST','/api/ota',true);
+  if(pinTok)x.setRequestHeader('X-Pin',pinTok);
+  x.upload.onprogress=function(e){if(e.lengthComputable)bi.style.width=Math.round(e.loaded*100/e.total)+'%';};
+  x.onload=function(){
+    if(x.status===200){bi.style.width='100%';showMsg('s-msg','mok','Firmware flashed! Rebooting (6s)...');setTimeout(function(){location.reload();},6500);}
+    else showMsg('s-msg','merr','OTA failed: '+x.responseText);
+  };
+  x.onerror=function(){showMsg('s-msg','merr','OTA upload error');};
+  x.send(fd);
+}
+
+function rebootDev(){
+  api('/api/reboot',{body:'1'},function(){showMsg('s-msg','minf','Rebooting device...');setTimeout(function(){location.reload();},3500);});
+}
+function resetDev(){
+  api('/api/reset',{body:'1'},function(){pinTok='';sessionStorage.removeItem('rpin');showMsg('s-msg','mok','Factory reset complete. Default: NodeMCU-Repeater / 12345678');});
+}
+
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&curTab===0)loadStatus(0);});
+loadStatus(1);
+setInterval(function(){if(curTab===0&&!busy)loadStatus(0);},1500);
+</script>
+</body>
+</html>
